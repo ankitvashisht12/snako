@@ -21,6 +21,14 @@ pub enum GamePhase {
     GameOver,
 }
 
+/// Reason for game over
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeathReason {
+    HitWall,
+    HitSelf,
+    HitDynamite,
+}
+
 /// Complete game state
 pub struct GameState {
     pub phase: GamePhase,
@@ -35,6 +43,10 @@ pub struct GameState {
     pub paused_duration: Duration,
     /// When pause started (if paused)
     pause_start: Option<Instant>,
+    /// Final elapsed time (frozen when game ends)
+    final_time: Option<Duration>,
+    /// Why the game ended
+    pub death_reason: Option<DeathReason>,
     /// Grid dimensions
     pub grid_width: u16,
     pub grid_height: u16,
@@ -63,6 +75,8 @@ impl GameState {
             start_time: Instant::now(),
             paused_duration: Duration::ZERO,
             pause_start: None,
+            final_time: None,
+            death_reason: None,
             grid_width,
             grid_height,
             tick_interval: BASE_TICK_INTERVAL,
@@ -95,8 +109,11 @@ impl GameState {
         }
     }
 
-    /// Transition to game over state
-    pub fn game_over(&mut self) {
+    /// Transition to game over state with a reason
+    pub fn game_over(&mut self, reason: DeathReason) {
+        // Capture the final time before changing phase
+        self.final_time = Some(self.calculate_elapsed_time());
+        self.death_reason = Some(reason);
         self.phase = GamePhase::GameOver;
         if self.score > self.high_score {
             self.high_score = self.score;
@@ -116,12 +133,14 @@ impl GameState {
         self.start_time = Instant::now();
         self.paused_duration = Duration::ZERO;
         self.pause_start = None;
+        self.final_time = None;
+        self.death_reason = None;
         self.tick_interval = self.base_tick_interval;
         self.phase = GamePhase::Playing;
     }
 
-    /// Get elapsed game time (excluding pauses)
-    pub fn elapsed_time(&self) -> Duration {
+    /// Calculate elapsed time (internal helper)
+    fn calculate_elapsed_time(&self) -> Duration {
         let total = self.start_time.elapsed();
         let pause_time = if let Some(pause_start) = self.pause_start {
             self.paused_duration + pause_start.elapsed()
@@ -129,6 +148,15 @@ impl GameState {
             self.paused_duration
         };
         total.saturating_sub(pause_time)
+    }
+
+    /// Get elapsed game time (excluding pauses, frozen on game over)
+    pub fn elapsed_time(&self) -> Duration {
+        // Return frozen time if game is over
+        if let Some(final_time) = self.final_time {
+            return final_time;
+        }
+        self.calculate_elapsed_time()
     }
 
     /// Get all occupied positions (for spawning new entities)
@@ -155,6 +183,42 @@ impl GameState {
     /// Check if current score is a new high score
     pub fn is_new_high_score(&self) -> bool {
         self.score > 0 && self.score >= self.high_score
+    }
+
+    /// Update grid dimensions (called when frame size is known)
+    /// Returns true if dimensions changed
+    pub fn update_grid_dimensions(&mut self, new_width: u16, new_height: u16) -> bool {
+        if self.grid_width == new_width && self.grid_height == new_height {
+            return false;
+        }
+
+        self.grid_width = new_width;
+        self.grid_height = new_height;
+
+        // If in menu phase, just update dimensions
+        // If playing, we need to ensure entities are within bounds
+        if self.phase == GamePhase::Playing || self.phase == GamePhase::Paused {
+            // Clamp snake positions to new grid
+            for segment in &mut self.snake.body {
+                segment.x = segment.x.min(new_width as i16 - 1).max(0);
+                segment.y = segment.y.min(new_height as i16 - 1).max(0);
+            }
+
+            // Respawn apple if outside new bounds
+            if self.apple.position.x >= new_width as i16
+                || self.apple.position.y >= new_height as i16
+            {
+                let occupied = self.occupied_positions();
+                self.apple = Apple::spawn_random(new_width, new_height, &occupied);
+            }
+
+            // Remove dynamites outside new bounds
+            self.dynamite_spawner.dynamites.retain(|d| {
+                d.position.x < new_width as i16 && d.position.y < new_height as i16
+            });
+        }
+
+        true
     }
 }
 
@@ -185,7 +249,7 @@ mod tests {
         state.resume();
         assert_eq!(state.phase, GamePhase::Playing);
 
-        state.game_over();
+        state.game_over(DeathReason::HitWall);
         assert_eq!(state.phase, GamePhase::GameOver);
     }
 
@@ -195,7 +259,7 @@ mod tests {
 
         state.start_game();
         state.score = 100;
-        state.game_over();
+        state.game_over(DeathReason::HitWall);
 
         assert_eq!(state.high_score, 100);
     }

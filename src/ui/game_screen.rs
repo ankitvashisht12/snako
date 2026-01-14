@@ -1,5 +1,7 @@
 //! Game play screen rendering
 
+use std::env;
+
 use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
@@ -11,7 +13,75 @@ use ratatui::{
 use crate::game::GameState;
 
 /// Cell width in terminal columns (2 for approximate square cells)
-const CELL_WIDTH: u16 = 2;
+pub const CELL_WIDTH: u16 = 2;
+
+/// Stats bar height in rows
+pub const STATS_HEIGHT: u16 = 3;
+
+/// Calculate grid dimensions from actual frame area
+/// This is the authoritative source for grid size - it matches exactly what we render
+pub fn calculate_grid_from_frame(frame_width: u16, frame_height: u16) -> (u16, u16) {
+    // Game area is frame minus stats bar
+    let game_area_height = frame_height.saturating_sub(STATS_HEIGHT);
+
+    // Inner area is game area minus borders (1 pixel each side)
+    let inner_width = frame_width.saturating_sub(2);
+    let inner_height = game_area_height.saturating_sub(2);
+
+    // Grid cells: width uses CELL_WIDTH columns per cell, height uses 1 row per cell
+    let grid_width = inner_width / CELL_WIDTH;
+    let grid_height = inner_height;
+
+    // Ensure minimum playable size
+    (grid_width.max(10), grid_height.max(10))
+}
+
+/// Check if terminal likely supports emoji/unicode
+fn supports_emoji() -> bool {
+    // Check common environment variables that indicate emoji support
+    if let Ok(term) = env::var("TERM") {
+        // Most modern terminals support emoji
+        if term.contains("256color") || term.contains("truecolor") || term.contains("kitty")
+            || term.contains("alacritty") || term.contains("iterm") || term.contains("xterm") {
+            return true;
+        }
+    }
+
+    // Check LANG for UTF-8
+    if let Ok(lang) = env::var("LANG") {
+        if lang.to_lowercase().contains("utf") {
+            return true;
+        }
+    }
+
+    // Check LC_ALL
+    if let Ok(lc) = env::var("LC_ALL") {
+        if lc.to_lowercase().contains("utf") {
+            return true;
+        }
+    }
+
+    // Default to ASCII for safety
+    false
+}
+
+/// Get the apple symbol (emoji or ASCII)
+pub fn apple_symbol() -> &'static str {
+    if supports_emoji() {
+        "\u{1F34E}" // Red apple emoji
+    } else {
+        "()"
+    }
+}
+
+/// Get the bomb/dynamite symbol (emoji or ASCII)
+pub fn bomb_symbol() -> &'static str {
+    if supports_emoji() {
+        "\u{1F4A3}" // Bomb emoji
+    } else {
+        "**"
+    }
+}
 
 /// Render the main game screen
 pub fn render(frame: &mut Frame, state: &GameState, show_pause: bool) {
@@ -100,17 +170,17 @@ fn render_game_grid(frame: &mut Frame, area: Rect, state: &GameState) {
         }
     }
 
-    // Render apple
+    // Render apple with emoji or ASCII fallback
     let apple_x = inner.x + (state.apple.position.x as u16 * CELL_WIDTH);
     let apple_y = inner.y + state.apple.position.y as u16;
 
     if apple_x + CELL_WIDTH <= inner.right() && apple_y < inner.bottom() {
-        // Try emoji first, fallback to ASCII
-        let apple = Paragraph::new("()").style(Style::default().fg(Color::Red).bg(Color::Black));
+        let symbol = apple_symbol();
+        let apple = Paragraph::new(symbol).style(Style::default().fg(Color::Red));
         frame.render_widget(apple, Rect::new(apple_x, apple_y, CELL_WIDTH, 1));
     }
 
-    // Render dynamites with countdown
+    // Render dynamites with countdown (bomb emoji when critical)
     for dynamite in &state.dynamite_spawner.dynamites {
         let x = inner.x + (dynamite.position.x as u16 * CELL_WIDTH);
         let y = inner.y + dynamite.position.y as u16;
@@ -130,10 +200,10 @@ fn render_game_grid(frame: &mut Frame, area: Rect, state: &GameState) {
                         .add_modifier(Modifier::BOLD),
                 ),
                 _ => (
-                    "!!".to_string(),
+                    // Use bomb emoji when critical, fallback to "!!"
+                    bomb_symbol().to_string(),
                     Style::default()
                         .fg(Color::Red)
-                        .bg(Color::DarkGray)
                         .add_modifier(Modifier::BOLD | Modifier::RAPID_BLINK),
                 ),
             };

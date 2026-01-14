@@ -5,12 +5,12 @@
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use crossterm::event::{self, Event};
+use crossterm::event::{self, Event, KeyEventKind};
 use ratatui::prelude::*;
 
 use crate::game::{
     collision::{check_dynamite_collision, check_self_collision, check_wall_collision},
-    GamePhase, GameState,
+    DeathReason, GamePhase, GameState,
 };
 use crate::input::{handle_key_event, GameAction};
 use crate::storage;
@@ -18,6 +18,9 @@ use crate::ui;
 
 /// Target frame time (~60 FPS for rendering)
 const FRAME_DURATION: Duration = Duration::from_millis(16);
+
+/// Minimum poll timeout to prevent busy-waiting
+const MIN_POLL_TIMEOUT: Duration = Duration::from_millis(10);
 
 /// Main application struct
 pub struct App {
@@ -42,18 +45,38 @@ impl App {
 
     /// Run the main game loop
     pub fn run<B: Backend>(&mut self, terminal: &mut Terminal<B>) -> Result<()> {
-        while !self.should_quit {
+        loop {
             // 1. RENDER - Draw current state
             terminal.draw(|frame| {
+                // Calculate grid dimensions from actual frame area
+                let (grid_width, grid_height) =
+                    ui::calculate_grid_from_frame(frame.area().width, frame.area().height);
+
+                // Update game state if dimensions changed (handles resize)
+                self.game_state
+                    .update_grid_dimensions(grid_width, grid_height);
+
                 ui::render(frame, &self.game_state);
             })?;
+
+            // Check quit flag after render
+            if self.should_quit {
+                break;
+            }
 
             // 2. INPUT - Poll for events (non-blocking with timeout)
             let timeout = self.calculate_poll_timeout();
 
             if event::poll(timeout)? {
-                if let Event::Key(key) = event::read()? {
-                    self.handle_input(key);
+                match event::read()? {
+                    // Only handle key press events (ignore release/repeat on some terminals)
+                    Event::Key(key) if key.kind == KeyEventKind::Press => {
+                        self.handle_input(key);
+                    }
+                    // Handle resize by forcing a redraw (loop will redraw)
+                    Event::Resize(_, _) => {}
+                    // Ignore other events (mouse, focus, paste, etc.)
+                    _ => {}
                 }
             }
 
@@ -83,8 +106,8 @@ impl App {
             .tick_interval
             .saturating_sub(elapsed_since_tick);
 
-        // Return minimum of frame time and tick time
-        time_to_tick.min(FRAME_DURATION)
+        // Return minimum of frame time and tick time, but never less than MIN_POLL_TIMEOUT
+        time_to_tick.min(FRAME_DURATION).max(MIN_POLL_TIMEOUT)
     }
 
     /// Handle a key input event
@@ -130,19 +153,19 @@ impl App {
             self.game_state.grid_width,
             self.game_state.grid_height,
         ) {
-            self.game_state.game_over();
+            self.game_state.game_over(DeathReason::HitWall);
             return;
         }
 
         // Self collision
         if check_self_collision(&self.game_state.snake) {
-            self.game_state.game_over();
+            self.game_state.game_over(DeathReason::HitSelf);
             return;
         }
 
         // Dynamite collision
         if check_dynamite_collision(head, &self.game_state.dynamite_spawner) {
-            self.game_state.game_over();
+            self.game_state.game_over(DeathReason::HitDynamite);
             return;
         }
 

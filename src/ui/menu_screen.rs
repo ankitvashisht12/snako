@@ -10,7 +10,7 @@ use ratatui::{
 
 use crate::game::GameState;
 
-use super::game_screen::centered_rect;
+use super::game_screen::{centered_rect, apple_symbol, bomb_symbol};
 
 /// ASCII art title
 const TITLE: &str = r#"
@@ -88,11 +88,11 @@ pub fn render(frame: &mut Frame, state: &GameState) {
     )));
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("() ", Style::default().fg(Color::Red)),
+        Span::styled(format!("{} ", apple_symbol()), Style::default().fg(Color::Red)),
         Span::styled("Eat apples to grow and score", Style::default().fg(Color::White)),
     ]));
     lines.push(Line::from(vec![
-        Span::styled("!! ", Style::default().fg(Color::Yellow)),
+        Span::styled(format!("{} ", bomb_symbol()), Style::default().fg(Color::Yellow)),
         Span::styled("Avoid dynamite (countdown timers)", Style::default().fg(Color::White)),
     ]));
     lines.push(Line::from(Span::styled(

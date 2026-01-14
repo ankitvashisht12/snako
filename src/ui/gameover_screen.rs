@@ -8,9 +8,19 @@ use ratatui::{
     Frame,
 };
 
-use crate::game::GameState;
+use crate::game::{DeathReason, GameState};
 
 use super::game_screen::centered_rect;
+
+/// Get a human-readable death reason message
+fn death_message(reason: Option<DeathReason>) -> &'static str {
+    match reason {
+        Some(DeathReason::HitWall) => "You hit a wall!",
+        Some(DeathReason::HitSelf) => "You hit yourself!",
+        Some(DeathReason::HitDynamite) => "You hit a dynamite!",
+        None => "Game Over!",
+    }
+}
 
 /// Render the game over screen
 pub fn render(frame: &mut Frame, state: &GameState) {
@@ -22,27 +32,22 @@ pub fn render(frame: &mut Frame, state: &GameState) {
 
     lines.push(Line::from(""));
 
-    // Game over text
+    // Death reason
+    lines.push(Line::from(Span::styled(
+        death_message(state.death_reason),
+        Style::default()
+            .fg(Color::Red)
+            .add_modifier(Modifier::BOLD),
+    )));
+
+    // New high score message
     if is_new_high {
-        lines.push(Line::from(Span::styled(
-            "GAME OVER!",
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        )));
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
             "NEW HIGH SCORE!",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD | Modifier::SLOW_BLINK),
-        )));
-    } else {
-        lines.push(Line::from(Span::styled(
-            "GAME OVER!",
-            Style::default()
-                .fg(Color::Red)
-                .add_modifier(Modifier::BOLD),
         )));
     }
 

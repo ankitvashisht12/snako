@@ -9,7 +9,7 @@ pub mod dynamite;
 pub mod snake;
 pub mod state;
 
-pub use state::{GamePhase, GameState};
+pub use state::{DeathReason, GamePhase, GameState};
 
 /// 2D position on the game grid
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

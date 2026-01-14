@@ -21,15 +21,11 @@ use std::io;
 
 use anyhow::Result;
 use crossterm::{
-    event::{DisableMouseCapture, EnableMouseCapture},
+    cursor::{Hide, Show},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use ratatui::prelude::*;
-
-/// Default game grid dimensions
-const GRID_WIDTH: u16 = 40;
-const GRID_HEIGHT: u16 = 20;
 
 fn main() -> Result<()> {
     // Setup panic hook to restore terminal on panic
@@ -42,8 +38,12 @@ fn main() -> Result<()> {
     // Initialize terminal
     let mut terminal = setup_terminal()?;
 
-    // Create and run app
-    let mut app = app::App::new(GRID_WIDTH, GRID_HEIGHT);
+    // Get initial frame size (will be corrected on first render from actual frame)
+    let size = terminal.size()?;
+    let (grid_width, grid_height) = ui::calculate_grid_from_frame(size.width, size.height);
+
+    // Create and run app (grid dimensions will be updated on first render if needed)
+    let mut app = app::App::new(grid_width, grid_height);
     let result = app.run(&mut terminal);
 
     // Restore terminal
@@ -57,7 +57,7 @@ fn main() -> Result<()> {
 fn setup_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    execute!(stdout, EnterAlternateScreen, Hide)?;
     let backend = CrosstermBackend::new(stdout);
     let terminal = Terminal::new(backend)?;
     Ok(terminal)
@@ -66,6 +66,6 @@ fn setup_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
 /// Restore terminal to original state
 fn restore_terminal() -> Result<()> {
     disable_raw_mode()?;
-    execute!(io::stdout(), LeaveAlternateScreen, DisableMouseCapture)?;
+    execute!(io::stdout(), LeaveAlternateScreen, Show)?;
     Ok(())
 }
