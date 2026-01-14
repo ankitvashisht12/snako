@@ -153,19 +153,19 @@ impl App {
             self.game_state.grid_width,
             self.game_state.grid_height,
         ) {
-            self.game_state.game_over(DeathReason::HitWall);
+            self.game_state.game_over(DeathReason::Wall);
             return;
         }
 
         // Self collision
         if check_self_collision(&self.game_state.snake) {
-            self.game_state.game_over(DeathReason::HitSelf);
+            self.game_state.game_over(DeathReason::SelfCollision);
             return;
         }
 
         // Dynamite collision
         if check_dynamite_collision(head, &self.game_state.dynamite_spawner) {
-            self.game_state.game_over(DeathReason::HitDynamite);
+            self.game_state.game_over(DeathReason::Dynamite);
             return;
         }
 

@@ -41,8 +41,13 @@ fn supports_emoji() -> bool {
     // Check common environment variables that indicate emoji support
     if let Ok(term) = env::var("TERM") {
         // Most modern terminals support emoji
-        if term.contains("256color") || term.contains("truecolor") || term.contains("kitty")
-            || term.contains("alacritty") || term.contains("iterm") || term.contains("xterm") {
+        if term.contains("256color")
+            || term.contains("truecolor")
+            || term.contains("kitty")
+            || term.contains("alacritty")
+            || term.contains("iterm")
+            || term.contains("xterm")
+        {
             return true;
         }
     }
@@ -133,7 +138,11 @@ fn render_stats_bar(frame: &mut Frame, area: Rect, state: &GameState) {
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::DarkGray))
             .title(" SNAKO ")
-            .title_style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
+            .title_style(
+                Style::default()
+                    .fg(Color::Green)
+                    .add_modifier(Modifier::BOLD),
+            ),
     );
 
     frame.render_widget(stats, area);

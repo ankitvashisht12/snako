@@ -15,9 +15,9 @@ use super::game_screen::centered_rect;
 /// Get a human-readable death reason message
 fn death_message(reason: Option<DeathReason>) -> &'static str {
     match reason {
-        Some(DeathReason::HitWall) => "You hit a wall!",
-        Some(DeathReason::HitSelf) => "You hit yourself!",
-        Some(DeathReason::HitDynamite) => "You hit a dynamite!",
+        Some(DeathReason::Wall) => "You hit a wall!",
+        Some(DeathReason::SelfCollision) => "You hit yourself!",
+        Some(DeathReason::Dynamite) => "You hit a dynamite!",
         None => "Game Over!",
     }
 }
@@ -35,9 +35,7 @@ pub fn render(frame: &mut Frame, state: &GameState) {
     // Death reason
     lines.push(Line::from(Span::styled(
         death_message(state.death_reason),
-        Style::default()
-            .fg(Color::Red)
-            .add_modifier(Modifier::BOLD),
+        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
     )));
 
     // New high score message

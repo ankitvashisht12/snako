@@ -24,9 +24,9 @@ pub enum GamePhase {
 /// Reason for game over
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeathReason {
-    HitWall,
-    HitSelf,
-    HitDynamite,
+    Wall,
+    SelfCollision,
+    Dynamite,
 }
 
 /// Complete game state
@@ -213,9 +213,9 @@ impl GameState {
             }
 
             // Remove dynamites outside new bounds
-            self.dynamite_spawner.dynamites.retain(|d| {
-                d.position.x < new_width as i16 && d.position.y < new_height as i16
-            });
+            self.dynamite_spawner
+                .dynamites
+                .retain(|d| d.position.x < new_width as i16 && d.position.y < new_height as i16);
         }
 
         true
@@ -249,7 +249,7 @@ mod tests {
         state.resume();
         assert_eq!(state.phase, GamePhase::Playing);
 
-        state.game_over(DeathReason::HitWall);
+        state.game_over(DeathReason::Wall);
         assert_eq!(state.phase, GamePhase::GameOver);
     }
 
@@ -259,7 +259,7 @@ mod tests {
 
         state.start_game();
         state.score = 100;
-        state.game_over(DeathReason::HitWall);
+        state.game_over(DeathReason::Wall);
 
         assert_eq!(state.high_score, 100);
     }
