@@ -67,11 +67,6 @@ impl Snake {
     pub fn length(&self) -> usize {
         self.body.len()
     }
-
-    /// Get all body positions (for collision checking and rendering)
-    pub fn positions(&self) -> impl Iterator<Item = &Position> {
-        self.body.iter()
-    }
 }
 
 #[cfg(test)]

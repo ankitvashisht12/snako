@@ -20,11 +20,6 @@ pub fn check_dynamite_collision(pos: Position, spawner: &DynamiteSpawner) -> boo
     spawner.dynamites.iter().any(|d| d.position == pos)
 }
 
-/// Check if position collides with apple
-pub fn check_apple_collision(pos: Position, apple_pos: Position) -> bool {
-    pos == apple_pos
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,7 +77,7 @@ mod tests {
         let apple_pos = Position::new(10, 5);
         let other_pos = Position::new(15, 8);
 
-        assert!(check_apple_collision(snake_head, apple_pos));
-        assert!(!check_apple_collision(snake_head, other_pos));
+        assert!(snake_head == apple_pos);
+        assert!(snake_head != other_pos);
     }
 }

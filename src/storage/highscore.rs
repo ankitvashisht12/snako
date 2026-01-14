@@ -76,19 +76,6 @@ pub fn save_high_score(score: u32) -> Result<()> {
     Ok(())
 }
 
-/// Update statistics after a game
-pub fn update_stats(score: u32, apples_eaten: u32) -> Result<()> {
-    let mut data = load_game_data().unwrap_or_default();
-
-    if score > data.high_score {
-        data.high_score = score;
-    }
-    data.total_games_played += 1;
-    data.total_apples_eaten += apples_eaten;
-
-    save_game_data(&data)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

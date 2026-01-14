@@ -2,4 +2,4 @@
 
 pub mod highscore;
 
-pub use highscore::{load_high_score, save_high_score, GameData};
+pub use highscore::{load_high_score, save_high_score};
